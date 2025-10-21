@@ -137,6 +137,7 @@ class Pass {
     pass.update({
       id: json.serialNumber,
       typeId: json.passTypeIdentifier,
+      templateId: json.userInfo?.templateId, // Extract template ID from userInfo
       title: json.logoText,
       description: json.description,
       barcode: barcodes.fromPkPass(json.barcodes ? json.barcodes : json.barcode ? [json.barcode] : []),
@@ -519,10 +520,31 @@ class Pass {
           };
 
     // Return the Google Wallet pass classes and objects
+    // Replace dots with underscores to create valid Google Wallet IDs
+    const sanitizeId = (id) => id.replace(/\./g, '_');
+
+    // Use templateId if available, otherwise generate numeric hash from typeId
+    let classId;
+    if (this.templateId) {
+      // Use template ID directly (remove hyphens to make it compatible)
+      classId = this.templateId.replace(/-/g, '');
+    } else {
+      // Fallback: Generate numeric hash from typeId
+      const getNumericId = (typeId) => {
+        let hash = 0;
+        for (let i = 0; i < typeId.length; i++) {
+          hash = ((hash << 5) - hash) + typeId.charCodeAt(i);
+          hash = hash & hash; // Convert to 32bit integer
+        }
+        return Math.abs(hash).toString();
+      };
+      classId = getNumericId(this.typeId);
+    }
+
     return {
       [`${this.googlePrefix}Classes`]: [
         {
-          id: `${config.googleIssuerId}.${this.typeId}`,
+          id: `${config.googleIssuerId}.${classId}`,
           reviewStatus: 'UNDER_REVIEW',
           issuerName: this.issuer,
           classTemplateInfo: {
@@ -534,8 +556,8 @@ class Pass {
       ],
       [`${this.googlePrefix}Objects`]: [
         {
-          id: `${config.googleIssuerId}.${this.id}`,
-          classId: `${config.googleIssuerId}.${this.typeId}`,
+          id: `${config.googleIssuerId}.${classId}_${sanitizeId(this.id)}`,
+          classId: `${config.googleIssuerId}.${classId}`,
           barcode:
             this.barcode === undefined
               ? undefined
@@ -757,10 +779,14 @@ function createPassForType(filter) {
     require('./types/offer.js'),
     require('./types/flight.js'),
     require('./types/transit.js'),
-  ];
+  ].filter(cls => cls && typeof cls === 'function');
 
   // Filter the array and create an instance of the first filter result
-  return new (passClasses.filter(filter)[0])();
+  const PassClass = passClasses.filter(filter)[0];
+  if (!PassClass) {
+    throw new Error('No matching pass class found for the given filter');
+  }
+  return new PassClass();
 }
 
 module.exports = Pass;

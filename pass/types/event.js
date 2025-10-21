@@ -41,6 +41,9 @@ class Event extends Pass {
       throw 'Could not determine event name, please specify via hints.json';
     }
     this.title = title;
+    this.banner = this.image('strip');
+    this.wideLogo = this.image('logo');
+    this.thumbnail = this.image('thumbnail');
   }
 
   /**
@@ -86,10 +89,22 @@ class Event extends Pass {
   async toGoogle(imageHandler) {
     const pass = await super.toGoogle(imageHandler);
 
+    // Update event class with images
     this.update(pass.eventTicketClasses[0], {
       eventName: this.toGoogleLocalizedField(this.title),
       logo: this.toGoogleImageField(await imageHandler(this.logo)),
+      heroImage: this.banner ? this.toGoogleImageField(await imageHandler(this.banner)) : undefined,
+      wideLogo: this.wideLogo ? this.toGoogleImageField(await imageHandler(this.wideLogo)) : undefined,
     });
+
+    // Update event object with additional images
+    if (this.thumbnail) {
+      this.update(pass.eventTicketObjects[0], {
+        imageModulesData: [{
+          mainImage: this.toGoogleImageField(await imageHandler(this.thumbnail)),
+        }],
+      });
+    }
 
     return pass;
   }

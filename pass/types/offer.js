@@ -38,6 +38,9 @@ class Offer extends Pass {
     this.update({
       title: json.description || json.logoText,
       logo: this.image('icon'),
+      banner: this.image('strip'),
+      wideLogo: this.image('logo'),
+      thumbnail: this.image('thumbnail'),
     });
   }
 
@@ -84,12 +87,24 @@ class Offer extends Pass {
   async toGoogle(imageHandler) {
     const pass = await super.toGoogle(imageHandler);
 
+    // Update offer class with images
     this.update(pass.offerClasses[0], {
       redemptionChannel: 'BOTH',
       provider: this.issuer,
       localizedTitle: this.toGoogleLocalizedField(this.title),
       titleImage: this.toGoogleImageField(await imageHandler(this.logo)),
+      heroImage: this.banner ? this.toGoogleImageField(await imageHandler(this.banner)) : undefined,
+      wideLogo: this.wideLogo ? this.toGoogleImageField(await imageHandler(this.wideLogo)) : undefined,
     });
+
+    // Update offer object with additional images
+    if (this.thumbnail) {
+      this.update(pass.offerObjects[0], {
+        imageModulesData: [{
+          mainImage: this.toGoogleImageField(await imageHandler(this.thumbnail)),
+        }],
+      });
+    }
 
     return pass;
   }

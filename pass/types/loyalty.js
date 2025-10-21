@@ -40,6 +40,9 @@ class Loyalty extends Pass {
       primaryBalance: this.hintedPkPassField('loyalty.primaryBalance'),
       secondaryBalance: this.hintedPkPassField('loyalty.secondaryBalance'),
       logo: this.image('icon'),
+      banner: this.image('strip'),
+      wideLogo: this.image('logo'),
+      thumbnail: this.image('thumbnail'),
     });
   }
 
@@ -85,15 +88,28 @@ class Loyalty extends Pass {
   async toGoogle(imageHandler) {
     const pass = await super.toGoogle(imageHandler);
 
+    // Update loyalty class with images
     this.update(pass.loyaltyClasses[0], {
       programName: this.issuer,
       programLogo: this.toGoogleImageField(await imageHandler(this.logo)),
+      heroImage: this.banner ? this.toGoogleImageField(await imageHandler(this.banner)) : undefined,
+      wideLogo: this.wideLogo ? this.toGoogleImageField(await imageHandler(this.wideLogo)) : undefined,
     });
 
-    this.update(pass.loyaltyObjects[0], {
+    // Update loyalty object with balances
+    const loyaltyObjectUpdate = {
       loyaltyPoints: this.toGoogleBalanceField(this.primaryBalance),
       secondaryLoyaltyPoints: this.toGoogleBalanceField(this.secondaryBalance),
-    });
+    };
+
+    // Add thumbnail image if available
+    if (this.thumbnail) {
+      loyaltyObjectUpdate.imageModulesData = [{
+        mainImage: this.toGoogleImageField(await imageHandler(this.thumbnail)),
+      }];
+    }
+
+    this.update(pass.loyaltyObjects[0], loyaltyObjectUpdate);
 
     return pass;
   }

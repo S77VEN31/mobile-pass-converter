@@ -1,9 +1,9 @@
 {
   // Path to Google service account JSON file
-  "googleServiceAccountJsonPath": "",
+  "googleServiceAccountJsonPath": "./google-service-account.json",
 
   // Issuer ID for Google Wallet APIs
-  "googleIssuerId": "",
+  "googleIssuerId": "3388000000022259037",
 
   // Google Cloud Storage bucket name
   "googleStorageBucket": "",
@@ -39,10 +39,10 @@
   "authHeader": "",
 
   // The HTTP host to bind the converter to when running as a web service
-  "bindHost": "127.0.0.1",
+  "bindHost": "0.0.0.0",
 
   // The HTTP port to bind the converter to when running as a web service
-  "bindPort": 3000,
+  "bindPort": 3002,
 
   // Config for Apple Push notifications, see:
   // https://github.com/node-apn/node-apn/blob/master/doc/provider.markdown

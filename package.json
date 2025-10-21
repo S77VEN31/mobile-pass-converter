@@ -16,6 +16,7 @@
     "open": "^8.4.2",
     "sqlite3": "^5.1.6",
     "strip-comments": "^2.0.1",
+    "strip-json-comments": "^2.0.1",
     "strip-json-trailing-commas": "^1.1.0",
     "tinycolor2": "^1.6.0",
     "typeorm": "^0.3.17"

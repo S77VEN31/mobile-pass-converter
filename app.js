@@ -176,7 +176,23 @@ async function pkPassToGoogle(pkPass, imageHost) {
         data: googlePass[pass.googlePrefix + 'Classes'][0],
       });
     } catch (error) {
-      console.error('Error creating class', error);
+      // If class already exists (409), try to update it with PATCH
+      if (error.status === 409 || error.code === 409) {
+        console.log('Class already exists, updating with PATCH...');
+        try {
+          const classId = googlePass[pass.googlePrefix + 'Classes'][0].id;
+          await httpClient.request({
+            url: `https://walletobjects.googleapis.com/walletobjects/v1/${pass.googlePrefix}Class/${classId}`,
+            method: 'PATCH',
+            data: googlePass[pass.googlePrefix + 'Classes'][0],
+          });
+          console.log('✅ Class updated successfully');
+        } catch (patchError) {
+          console.error('Error updating class with PATCH', patchError);
+        }
+      } else {
+        console.error('Error creating class', error);
+      }
     }
     // Strip class from payload.
     delete googlePass[pass.googlePrefix + 'Classes'];
@@ -192,7 +208,23 @@ async function pkPassToGoogle(pkPass, imageHost) {
           data: googlePass[pass.googlePrefix + 'Objects'][0],
         });
       } catch (error) {
-        console.error('Error creating object', error);
+        // If object already exists (409), try to update it with PATCH
+        if (error.status === 409 || error.code === 409) {
+          console.log('Object already exists, updating with PATCH...');
+          try {
+            const objectId = googlePass[pass.googlePrefix + 'Objects'][0].id;
+            await httpClient.request({
+              url: `https://walletobjects.googleapis.com/walletobjects/v1/${pass.googlePrefix}Object/${objectId}`,
+              method: 'PATCH',
+              data: googlePass[pass.googlePrefix + 'Objects'][0],
+            });
+            console.log('✅ Object updated successfully');
+          } catch (patchError) {
+            console.error('Error updating object with PATCH', patchError);
+          }
+        } else {
+          console.error('Error creating object', error);
+        }
       }
       // Strip all but ID from payload.
       googlePass[pass.googlePrefix + 'Objects'][0] = {
@@ -263,7 +295,17 @@ app.use('/convert/', (req, res, next) => {
 
   req.passFile = req.files[Object.keys(req.files)[0]].data;
   req.passText = req.passFile.toString();
-  req.fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
+
+  // Use X-Image-Host header if provided (from backend), otherwise use request host
+  const imageHost = req.get('X-Image-Host');
+  if (imageHost) {
+    // imageHost already includes the full path, don't add originalUrl
+    req.fullUrl = imageHost;
+    req.isExternalImageHost = true;
+  } else {
+    req.fullUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
+    req.isExternalImageHost = false;
+  }
 
   try {
     next();
@@ -284,7 +326,9 @@ app.post('/convert/', async (req, res) => {
     sendBuffer(res, 'application/vnd.apple.pkpass', 'pass.pkpass', pkPassBuffer);
   } else {
     // The file is a PKPass, convert to a Google Wallet pass
-    const googlePassUrl = await pkPassToGoogle(req.passFile, `${req.fullUrl}image/`);
+    // If using external image host, it already has the full path; otherwise append 'image/'
+    const imageUrl = req.isExternalImageHost ? req.fullUrl : `${req.fullUrl}image/`;
+    const googlePassUrl = await pkPassToGoogle(req.passFile, imageUrl);
     // Redirect to the Add to Google Wallet URL
     res.redirect(googlePassUrl);
   }
@@ -312,7 +356,8 @@ app.patch('/convert/', async (req, res) => {
       });
   } else {
     pass = Pass.fromPkPass(req.passFile);
-    googlePass = await pass.toGoogle(async imageBuffer => pkpassImageHandler(imageBuffer, `${req.fullUrl}image/`));
+    const imageUrl = req.isExternalImageHost ? req.fullUrl : `${req.fullUrl}image/`;
+    googlePass = await pass.toGoogle(async imageBuffer => pkpassImageHandler(imageBuffer, imageUrl));
   }
 
   // Update the object via API.
